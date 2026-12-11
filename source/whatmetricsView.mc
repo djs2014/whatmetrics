@@ -94,14 +94,15 @@ class whatmetricsView extends WatchUi.DataField {
 
   hidden var mIsAtDayLiteTime as Boolean = true;
   hidden var mTestTick as Number = 0;
+  hidden var mWeatherTrend as WeatherTrend = new WeatherTrend();
 
   // hidden var mFi as FieldInfo = new FieldInfo(FTUnknown, 0);
 
-// --- Premium Edge 1050 Bright Grays --- TODO only for wide fields/small fields
-const COLOR_ALABASTER     = 0xF2F2F2; // 95% Brightness - Incredibly clean, barely-there gray
-const COLOR_PLATINUM      = 0xE5E5E5; // 90% Brightness - Premium tech track look (Highly Recommended)
-const COLOR_GAINSBORO     = 0xDCDCDC; // 86% Brightness - Safe, solid background track
-const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter than standard Garmin Lt Gray
+  // --- Premium Edge 1050 Bright Grays --- TODO only for wide fields/small fields
+  const COLOR_ALABASTER = 0xf2f2f2; // 95% Brightness - Incredibly clean, barely-there gray
+  const COLOR_PLATINUM = 0xe5e5e5; // 90% Brightness - Premium tech track look (Highly Recommended)
+  const COLOR_GAINSBORO = 0xdcdcdc; // 86% Brightness - Safe, solid background track
+  const COLOR_SILVER_LIGHT = 0xd3d3d3; // 83% Brightness - Noticeably lighter than standard Garmin Lt Gray
 
   function initialize() {
     DataField.initialize();
@@ -380,6 +381,8 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
     if ($.gGradeShowMaxAvg) {
       mClimbTracker.processAutoReset(mSlopeCalc.getGrade(), distance);
     }
+
+    mWeatherTrend.compute(info);
   }
 
   function onUpdate(dc as Dc) as Void {
@@ -903,11 +906,10 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         ) {
           fi.title = "avg heartrate";
           heartRate = mMetrics.getAverageHeartRate();
-          fi.iconParam = mMetrics.getHeartRateZone(true);
+
           fi.units = "~bpm";
-        } else {
-          fi.iconParam = mMetrics.getHeartRateZone(false);
         }
+        fi.iconParam = $.gHeartRate.calculateCurrentDecimalZone(heartRate);
         fi.number = heartRate.format("%0d");
         fi.available = heartRate > 0;
 
@@ -985,8 +987,10 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         fi.maxValue = $.gTargetSpeed;
 
         if (useAvgTrend) {
-          fi.iconParam2 = averageRatio(speed, mMetrics.getAverageSpeed());
+          var averageSpeed = mpsToKmPerHour(mMetrics.getAverageSpeed());
+          fi.iconParam2 = averageRatio(speed, averageSpeed);
         }
+
         return fi;
 
       case FTAltitude:
@@ -1044,8 +1048,8 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         }
         fi.number = stringLeft(fi.value, ".", fi.value);
         fi.decimals = stringRight(fi.value, ".", "");
-        // TODO optional? --> use icon value
-        fi.iconParam = mMetrics.getPressureTrend();
+        // TODO check calculation
+        fi.iconParam = mWeatherTrend.getPredictedWeatherDelta();
         return fi;
 
       case FTAverageCadence:
@@ -1154,7 +1158,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         fi.iconParam = showHiittText;
 
         if (nrHiit > 0) {
-          fi.text_botleft = "H " + nrHiit.format("%0.0d");
+          fi.text_botleft = "H" + nrHiit.format("%0.0d");
         }
 
         var scores = mHiitt.getHitScores();
@@ -1290,11 +1294,16 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
           fi.title = "heartrate zone";
           hrcheck = mMetrics.getHeartRate();
         }
-        var hrz = mMetrics.getHeartRateZone(gShowAverageWhenPaused && mPaused);
+        var hrz = $.gHeartRate.calculateCurrentDecimalZone(hrcheck);
         fi.available = hrcheck > 0;
-        fi.text = hrz.format("%d");
+        // fi.text = hrz.format("%d");
+        fi.value = hrz.format("%0.1f");
+        fi.number = $.stringLeft(fi.value, ".", fi.value);
+        fi.decimals = $.stringRight(fi.value, ".", "");
         fi.rawValue = hrz;
-        fi.maxValue = mMetrics.getMaxHeartRateZone();
+        fi.maxValue = $.gHeartRate.getMaxHeartRateZone();
+        // No need to show zone icon, as the zone is shown in the text.
+        fi.iconParam = -1;
         return fi;
 
       case FTGearIndex:
@@ -1464,16 +1473,19 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         }
         fi.iconParam2 = 0;
 
+        var targetSunEventSec = 0;        
         var t2next = 0;
         if (fieldType == FTTime2SunUp) {
           fi.title = "Sunrise in";
           fi.iconParam2 = 1;
           t2next = $.getSecondsToNext(Time.now(), mSunrise);
+          targetSunEventSec = $.gTargetSunriseSec;
           // System.println(["FTTime2SunUp", t2next ]);
         } else if (fieldType == FTTime2SunDown) {
           fi.title = "Sunset in";
           fi.iconParam2 = -1;
           t2next = $.getSecondsToNext(Time.now(), mSunset);
+          targetSunEventSec = $.gTargetSunsetSec;
         } else {
           var t2sunrise = $.getSecondsToNext(Time.now(), mSunrise);
 
@@ -1482,6 +1494,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
             fi.title = "Sunrise in";
             fi.iconParam2 = 1;
             t2next = t2sunrise;
+            targetSunEventSec = $.gTargetSunriseSec;
           } else if (t2sunrise <= 0) {
             // Sun is already rised. Sunset will be next.
             var t2sunset = $.getSecondsToNext(Time.now(), mSunset);
@@ -1489,12 +1502,14 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
               fi.title = "Sunset in";
               fi.iconParam2 = -1;
               t2next = t2sunset;
+              targetSunEventSec = $.gTargetSunsetSec;
             } else if (fieldType == FTTime2SunUpDownLoop) {
               // Sun already set, get sunset for tomorrow
               t2sunrise = $.getSecondsToNext(Time.now(), mSunriseTomorrow);
               fi.title = "Sunrise in";
               fi.iconParam2 = 1;
               t2next = t2sunrise;
+              targetSunEventSec = $.gTargetSunriseSec;
             }
           }
           // System.println(["FTTime2Sun next", t2next ]);
@@ -1503,14 +1518,14 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         // When target specified, then field availble when in range (x min before).
         fi.available =
           t2next > 0 &&
-          ($.gTargetSunEventSec == 0 ||
-            (t2next < $.gTargetSunEventSec && $.gTargetSunEventSec > 0));
+          (targetSunEventSec == 0 ||
+            (t2next < targetSunEventSec && targetSunEventSec > 0));
 
         // System.println([
         //   "FTTime2Sun i.available",
         //   fi.available,
         //   t2next,
-        //   $.gTargetSunEventSec,
+        //   targetSunEventSec,
         //   colorFactor,
         // ]);
 
@@ -1546,6 +1561,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         var ss_sec = mSunset.value();
         var srt_sec = mSunriseTomorrow.value();
 
+        var targetSunEventSec = 0;
         var t2nextEvent = 0;
         var percOfTime = 0;
         if (now_sec < sr_sec) {
@@ -1553,6 +1569,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
           fi.title = "%->Sunrise";
           fi.tag = "night";
           fi.iconParam = -1;
+          targetSunEventSec = $.gTargetSunriseSec;
           // approx hack
           var ssy_sec = ss_sec - 86400; // yesterday sunset ~ sunset min 1 day in seconds.
           // percent of nighttime
@@ -1564,6 +1581,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
           fi.title = "%->Sunset";
           fi.tag = "day";
           fi.iconParam = 1;
+          targetSunEventSec = $.gTargetSunsetSec;
           // percent of day time
           percOfTime = 100 - $.percentageOf(now_sec, sr_sec, ss_sec);
           t2nextEvent = $.getSecondsToNext(Time.now(), mSunset);
@@ -1574,6 +1592,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
           fi.tag = "night";
           fi.iconParam = -1;
           // percent of nighttime
+          targetSunEventSec = $.gTargetSunriseSec;
           percOfTime = 100 - $.percentageOf(now_sec, ss_sec, srt_sec);
           t2nextEvent = $.getSecondsToNext(Time.now(), mSunriseTomorrow);
           fi.available = true;
@@ -1595,7 +1614,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         // When paused, show time to next event, or when within target range.
         if (
           !mZenHideDetails ||
-          (t2nextEvent < $.gTargetSunEventSec && $.gTargetSunEventSec > 0)
+          (t2nextEvent < targetSunEventSec && targetSunEventSec > 0)
         ) {
           if (t2nextEvent < 60) {
             fi.text = t2nextEvent.format("%02d");
@@ -1634,6 +1653,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
     var redTo;
     var greenTo;
     var blueTo;
+    var factor = percent / 100.0;
     mIsAtDayLiteTime = false;
     if (mIsAtDayLiteTime) {
       // Yellow rgb(255, 255, 55) = rgb(186, 102, 6)
@@ -1663,7 +1683,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
       redTo,
       greenTo,
       blueTo,
-      percent
+      factor
     );
   }
 
@@ -1729,7 +1749,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         width,
         height,
         fi.iconColor,
-        fi.iconParam.toNumber(),
+        fi.iconParam,
         fi.iconParam2
       );
       return;
@@ -1762,7 +1782,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         width,
         height,
         mIconColor,
-        fi.iconParam.toNumber()
+        fi.iconParam.toFloat()
       );
       return;
     }
@@ -1774,7 +1794,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
         width,
         height,
         mIconColor,
-        fi.iconParam.toNumber()
+        fi.iconParam.toFloat()
       );
       return;
     }
@@ -2316,7 +2336,7 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
     width as Number,
     height as Number,
     color as ColorType,
-    hrZone as Number,
+    hrZone as Float,
     avgRatio as Numeric
   ) as Void {
     if (!gShowIcon) {
@@ -2351,19 +2371,27 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
       ] as Array<Point2D>
     );
 
-    var zone = hrZone.format("%0d");
-    var font =
-      $.getMatchingFont(dc, mFontsNumbers, width, height, zone) as FontType;
-
     // hr zone
-    dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(
-      x + 1,
-      y + height - dc.getFontHeight(font),
-      font,
-      zone,
-      Graphics.TEXT_JUSTIFY_LEFT // | Graphics.TEXT_JUSTIFY_VCENTER
-    );
+    if (hrZone >= 0) {
+      var zone = hrZone.format("%0.1f");
+      var numberFont =
+        $.getMatchingFont(dc, mFontsNumbers, width, height, zone) as FontType;
+      var decimalFont = Graphics.FONT_SYSTEM_TINY;
+      if (numberFont == decimalFont) {
+        decimalFont = Graphics.FONT_XTINY;
+      }
+
+      $.drawSplitDecimal(
+        dc,
+        x + 1,
+        y + height - dc.getFontHeight(numberFont),
+        zone,
+        numberFont,
+        Graphics.COLOR_LT_GRAY,
+        decimalFont,
+        Graphics.COLOR_LT_GRAY
+      );
+    }
     drawTrendArrow(dc, x, y, width, height, avgRatio, 0.2, true);
   }
 
@@ -3092,19 +3120,27 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
     width as Number,
     height as Number,
     color as ColorType,
-    trend as Number
+    pressureDelta as Float
   ) as Void {
     if (!gShowIcon) {
       return;
     }
 
     setColorFillStroke(dc, mIconColor);
-    if (trend > 0) {
+    if (pressureDelta > 0) {
       drawArrowUp(dc, x, y + 1, width / 5, height - 2);
-    } else if (trend < 0) {
-      drawArrowDown(dc, x, y + 1, width / 5, height - 2);
+    } else if (pressureDelta < 0) {
+      if (pressureDelta <= -1.0f) {
+        dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        drawArrowDown(dc, x, y + 1, width / 5, height - 2);
+        dc.setPenWidth(1);
+        setColorFillStroke(dc, mIconColor);
+      } else {
+        drawArrowDown(dc, x, y + 1, width / 5, height - 2);
+      }
     }
-
+    
     var m0 = height / 8;
 
     var m = (height / 5).toNumber();
@@ -3134,29 +3170,6 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
     );
 
     dc.drawLine(x1 - m0, y3, x5 + m0, y3);
-
-    // if (trend != 0) {
-    //   var font;
-    //   var trendIndicator;
-
-    //   dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-    //   if (trend < 0) {
-    //     trendIndicator = "-";
-    //   } else {
-    //     trendIndicator = "+";
-    //   }
-    //   font =
-    //     $.getMatchingFont(dc, mFontsNumbers, width, height, trendIndicator) as
-    //     FontType;
-
-    //   dc.drawText(
-    //     x + 1,
-    //     y + height - dc.getFontHeight(font),
-    //     font,
-    //     trendIndicator,
-    //     Graphics.TEXT_JUSTIFY_LEFT // | Graphics.TEXT_JUSTIFY_VCENTER
-    //   );
-    // }
   }
 
   hidden function drawPressureIcon(
@@ -3166,17 +3179,25 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
     width as Number,
     height as Number,
     color as ColorType,
-    trend as Number
+    pressureDelta as Float
   ) as Void {
     if (!gShowIcon) {
       return;
     }
 
     setColorFillStroke(dc, mIconColor);
-    if (trend > 0) {
+    if (pressureDelta > 0) {
       drawArrowUp(dc, x, y + 1, width / 5, height - 2);
-    } else if (trend < 0) {
-      drawArrowDown(dc, x, y + 1, width / 5, height - 2);
+    } else if (pressureDelta < 0) {
+      if (pressureDelta <= -1.0f) {
+        dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        drawArrowDown(dc, x, y + 1, width / 5, height - 2);
+        dc.setPenWidth(1);
+        setColorFillStroke(dc, mIconColor);
+      } else {
+        drawArrowDown(dc, x, y + 1, width / 5, height - 2);
+      }
     }
 
     var m0 = height / 8;
@@ -3406,6 +3427,44 @@ const COLOR_SILVER_LIGHT  = 0xD3D3D3; // 83% Brightness - Noticeably lighter tha
           ] as Array<Point2D>
         );
       }
+    }
+  }
+
+  function getDynamicColor(progress as Float?) as Graphics.ColorType {
+    if (progress == null) {
+      progress = 0.0f;
+    }
+    // 1. Blue to Green (0% to 50%)
+    if (progress <= 0.5) {
+      // Map 0.0-0.5 progress to a 0.0-1.0 factor
+      var factor = progress / 0.5;
+      // Pure Blue [0, 0, 255] to Pure Green [0, 255, 0]
+      return $.transitionFromTo(255, 0, 0, 255, 0, 255, 0, factor);
+    }
+    // 2. Green to Bright Yellow/Gold (50% to 100%)
+    else if (progress <= 1.0) {
+      // Map 0.5-1.0 progress to a 0.0-1.0 factor
+      var factor = (progress - 0.5) / 0.5;
+      // Pure Green [0, 255, 0] to Bright Gold/Yellow [255, 215, 0]
+      return $.transitionFromTo(255, 0, 255, 0, 255, 215, 0, factor);
+    }
+    // 3. Gold to Dark Red (100% to 200%+)
+    else if (progress <= 2.0) {
+      // Map 1.0-2.0 progress to a 0.0-1.0 factor. Cap it at 1.0 so it doesn't break past 200%
+      var factor = (progress - 1.0) / 1.0;
+      if (factor > 1.0) {
+        factor = 1.0;
+      }
+
+      // Gold [255, 215, 0] to Dark Red [139, 0, 0]
+      return $.transitionFromTo(255, 255, 215, 0, 139, 0, 0, factor);
+    } else {
+      // Dark Red [139, 0, 0] to maroon black as it goes beyond 200%
+      var factor = (progress - 2.0) / 1.0;
+      if (factor > 1.0) {
+        factor = 1.0;
+      }
+      return $.transitionFromTo(255, 139, 0, 0, 40, 0, 5, factor);
     }
   }
 }

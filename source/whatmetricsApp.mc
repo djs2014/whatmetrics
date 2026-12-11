@@ -39,11 +39,11 @@ class whatmetricsApp extends Application.AppBase {
       Storage.setValue("version", "1.0.4");
       Storage.setValue("resetDefaults", true);
     }
-    var gradeWindowSize = getStorageValue("grade_maxwindow", null) as Number?;
-    if (gradeWindowSize == null) {
-      Storage.setValue("grade_maxwindow", 8);
-      Storage.setValue("grade_distance", 2.0f);
-      Storage.setValue("grade_minimal_distance", 6.0f);
+    var obsolete1 = getStorageValue("grade_maxwindow", null) as Number?;
+    var obsolete2 = getStorageValue("metric_grademinrise", null) as Number?;
+    if (obsolete1 != null || obsolete2 != null) {
+      Storage.deleteValue("grade_maxwindow");
+      Storage.deleteValue("grade_distance");
       Storage.setValue("grade_show_maxavg", true);
       // Climb start when minimal 3% for 30 meters, stop when less than 1.5% for 50 meters
       Storage.setValue("grade_climb_start_slope", 3.0f);
@@ -65,6 +65,11 @@ class whatmetricsApp extends Application.AppBase {
       Storage.deleteValue("show_shiftingbattery");
       Storage.deleteValue("show_powerbattery");
     }
+    if (Storage.getValue("target_sunevent") != null) {
+      Storage.deleteValue("target_sunevent");
+      Storage.setValue("target_sunrise", 15);
+      Storage.setValue("target_sunset", 60);
+    }    
 
     var reset = Storage.getValue("resetDefaults");
     if (reset == null || (reset as Boolean)) {
@@ -82,9 +87,6 @@ class whatmetricsApp extends Application.AppBase {
 
       Storage.setValue("metric_ppersec", 3);
 
-      Storage.setValue("grade_maxwindow", 8);
-      Storage.setValue("grade_distance", 2.0f);
-      Storage.setValue("grade_minimal_distance", 6.0f);
       Storage.setValue("grade_show_maxavg", true);
       // Climb start when minimal 3% for 30 meters, stop when less than 1.5% for 50 meters
       Storage.setValue("grade_climb_start_slope", 3.0f);
@@ -126,7 +128,7 @@ class whatmetricsApp extends Application.AppBase {
       );
       fields =
         [
-          FL6Fields,
+          FL8SSFields,
           FTGrade,
           FTDistanceNext,
           FTHeartRate,
@@ -174,6 +176,8 @@ class whatmetricsApp extends Application.AppBase {
       setFallbackField(FTHiit, FTTime2SunUpDown);
       setFallbackField(FTTime2SunUpDown, FTClock);
       setFallbackField(FTVo2MaxHiit, FTHiit);
+      setFallbackField(FTGearCombo, FTAltitude);
+      setFallbackField(FTGearIndex, FTAltitude);
       setFallbackField(FTAltitude, FTPressureAtSea);
       setFallbackField(FTEta, FTAltitude);
       setFallbackField(FTVo2MaxProfile, FTEta);
@@ -271,16 +275,15 @@ class whatmetricsApp extends Application.AppBase {
     metrics.setPowerPerSec(getStorageValue("metric_ppersec", 0) as Number);
 
     var slopeCalc = $.getSlopeCalc();
-    slopeCalc.setGradeWindowSize(
-      $.getStorageValue("grade_maxwindow", 8) as Number
+    slopeCalc.setCalculationMode(
+      getStorageValue("slope_calculation_mode", MODE_REGRESSION) as
+        SlopeCalculationMode
     );
-    slopeCalc.setGradeDistanceInterval(
-      $.getStorageValue("grade_distance", 2.0f) as Float
+    slopeCalc.setSensitivityProfile(
+      getStorageValue("slope_calculation_sensitivity", SENSITIVITY_BALANCED) as
+        SlopeCalcSensitivity
     );
-    slopeCalc.setMinimalDistanceForRegression(
-      $.getStorageValue("grade_minimal_distance", 6.0f) as Float
-    );
-
+    
     $.gGradeShowMaxAvg = getStorageValue("grade_show_maxavg", true) as Boolean;
     if ($.gGradeShowMaxAvg) {
       var climbTracker = $.getClimbTracker();
@@ -304,7 +307,7 @@ class whatmetricsApp extends Application.AppBase {
       Storage.setValue("target_calories", $.gTargetCalories);
       Storage.setValue("target_grade", $.gTargetGrade);
       Storage.setValue("target_altitude", $.gTargetAltitude);
-      Storage.setValue("target_hrzone", 4);
+      Storage.setValue("target_hrzone", 3.0f);
       Storage.setValue("target_if", $.gTargetIF);
       Storage.setValue("target_tss", $.gTargetTSS);
       Storage.setValue("target_distance", $.gTargetDistance);
@@ -312,7 +315,8 @@ class whatmetricsApp extends Application.AppBase {
       Storage.setValue("focus_field", $.gFocusField);
       Storage.setValue("focus_perc", $.gFocusPerc);
       Storage.setValue("focus_border", $.gFocusBorder);
-      Storage.setValue("target_sunevent", 60);
+      Storage.setValue("target_sunset", 60);
+      Storage.setValue("target_sunrise", 15);
     }
     $.gTargetFtp = getStorageValue("target_ftp", $.gTargetFtp) as Number;
     $.gTargetSpeed = getStorageValue("target_speed", $.gTargetSpeed) as Number;
@@ -336,26 +340,31 @@ class whatmetricsApp extends Application.AppBase {
     $.gFocusField = getStorageValue("focus_field", $.gFocusField) as FocusField;
     $.gFocusPerc = getStorageValue("focus_perc", $.gFocusPerc) as Number;
     $.gFocusBorder = getStorageValue("focus_border", $.gFocusBorder) as Number;
-    var targetSunEvent = getStorageValue("target_sunevent", 60) as Number;
-    $.gTargetSunEventSec = targetSunEvent * 60;
+    var targetSunrise = getStorageValue("target_sunrise", 15) as Number;
+    $.gTargetSunriseSec = targetSunrise * 60;
+    var targetSunset = getStorageValue("target_sunset", 60) as Number;
+    $.gTargetSunsetSec = targetSunset * 60;
 
     $.gFocusField = getStorageValue("focus_field", $.gFocusField) as FocusField;
     $.gFocusPerc = getStorageValue("focus_perc", $.gFocusPerc) as Number;
     $.gFocusBorder = getStorageValue("focus_border", $.gFocusBorder) as Number;
 
-    var targetHrZone = getStorageValue("target_hrzone", 4) as Number;
-    var heartRateZones = UserProfile.getHeartRateZones(
-      UserProfile.HR_ZONE_SPORT_BIKING
-    );
-    if (heartRateZones.size() > 0) {
-      if (targetHrZone > 0 and targetHrZone < heartRateZones.size()) {
-        $.gTargetHeartRate =
-          (heartRateZones[targetHrZone - 1] + heartRateZones[targetHrZone]) / 2;
-      } else {
-        $.gTargetHeartRate = heartRateZones[heartRateZones.size() - 1];
-      }
-      metrics.initHrZones(heartRateZones);
-    }
+    var targetHrZone = getStorageValue("target_hrzone", 3.0f) as Float;
+    $.gHeartRate.initHrZones();
+    $.gTargetHeartRate = $.gHeartRate.getBpmFromDecimalZone(targetHrZone);
+
+    // var heartRateZones = UserProfile.getHeartRateZones(
+    //   UserProfile.HR_ZONE_SPORT_BIKING
+    // );
+    // if (heartRateZones.size() > 0) {
+    //   if (targetHrZone > 0 and targetHrZone < heartRateZones.size()) {
+    //     $.gTargetHeartRate =
+    //       (heartRateZones[targetHrZone - 1] + heartRateZones[targetHrZone]) / 2;
+    //   } else {
+    //     $.gTargetHeartRate = heartRateZones[heartRateZones.size() - 1];
+    //   }
+    //   metrics.initHrZones(heartRateZones);
+    // }
 
     $.gZenCountdown =
       getStorageValue("zen_countdown", $.gZenCountdown) as Number;
@@ -422,7 +431,6 @@ class whatmetricsApp extends Application.AppBase {
 
     $.gShowIcon = getStorageValue("show_icon", $.gShowIcon) as Boolean;
 
-    
     $.gShowNPasAverage =
       getStorageValue("show_np_as_avg", $.gShowNPasAverage) as Boolean;
 
@@ -576,7 +584,10 @@ var gVo2MaxBackGround as Vo2MaxBackGround = Vo2BgHiit;
 var gFocusField as FocusField = FocusOff;
 var gFocusPerc as Number = 99;
 var gFocusBorder as Number = 5;
-var gTargetSunEventSec as Number = 3600; // 60 minutes before sunrise / sunset
+var gTargetSunsetSec as Number = 3600; // 60 minutes before sunset
+var gTargetSunriseSec as Number = 900; // 15 minutes before sunrise 
 var gSunEventDegreesDifference as Double = 1.0d;
 
 var gGradeShowMaxAvg as Boolean = true;
+
+var gHeartRate = new HeartRate();

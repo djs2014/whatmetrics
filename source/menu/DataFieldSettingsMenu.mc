@@ -167,33 +167,42 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
       mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String));
       targetMenu.addItem(mi);
       mi = new WatchUi.MenuItem(
-        "Target heartrate zone",
+        "Target heartrate zone|1.0-5.0",
         null,
         "target_hrzone",
         null
       );
-      mi.setSubLabel(
-        "zone " + $.getStorageNumberAsString(mi.getId() as String)
-      );
+      mi.setSubLabel("zone " + $.getStorageFloatAsString(mi.getId() as String));
       targetMenu.addItem(mi);
 
       mi = new WatchUi.MenuItem(
-        "Target distance km",
+        "Target distance| (km)",
         null,
         "target_distance",
         null
       );
       mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String));
       targetMenu.addItem(mi);
-
+     
       mi = new WatchUi.MenuItem(
-        "Target sunrise/set min|0~",
+        "Target sunrise|0~ (min)",
         null,
-        "target_sunevent",
+        "target_sunrise",
         null
       );
       mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String));
       targetMenu.addItem(mi);
+
+      mi = new WatchUi.MenuItem(
+        "Target sunset|0~ (min)",
+        null,
+        "target_sunset",
+        null
+      );
+      mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String));
+      targetMenu.addItem(mi);
+
+
 
       var boolean = Storage.getValue("target_distance_route") ? true : false;
       targetMenu.addItem(
@@ -237,41 +246,68 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
     if (id instanceof String && id.equals("gradient")) {
       var gradientMenu = new WatchUi.Menu2({ :title => "Grade" });
 
-      var mi = new WatchUi.MenuItem(
-        "Max window size|1-20",
+      var mi;
+      var value;
+
+      mi = new WatchUi.MenuItem(
+        "Calculation mode",
         null,
-        "grade_maxwindow",
+        "slope_calculation_mode",
         null
       );
-      mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String));
+      value =
+        getStorageValue(mi.getId() as String, MODE_REGRESSION) as
+        SlopeCalculationMode;
+      mi.setSubLabel($.getSlopeCalculationModeAsString(value));
       gradientMenu.addItem(mi);
 
       mi = new WatchUi.MenuItem(
-        "Base distance interval|1.0~10(m)",
+        "Grade sensitivity",
         null,
-        "grade_distance",
+        "grade_sensitivity",
         null
       );
-      mi.setSubLabel($.getStorageFloatAsString(mi.getId() as String));
+      value =
+        getStorageValue(mi.getId() as String, SENSITIVITY_BALANCED) as
+        SlopeCalcSensitivity;
+      mi.setSubLabel($.getSlopeCalcSensitivityAsString(value));
       gradientMenu.addItem(mi);
 
-      mi = new WatchUi.MenuItem(
-        "Rolling window (tap)",
-        null,
-        "grade_rollingwindow",
-        null
-      );
-      mi.setSubLabel($.getGradeRollingWindowAsString());
-      gradientMenu.addItem(mi);
+      // mi = new WatchUi.MenuItem(
+      //   "Max window size|1-20",
+      //   null,
+      //   "grade_maxwindow",
+      //   null
+      // );
+      // mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String));
+      // gradientMenu.addItem(mi);
 
-      mi = new WatchUi.MenuItem(
-        "Min distance regression|1.0~10(m)",
-        null,
-        "grade_minimal_distance",
-        null
-      );
-      mi.setSubLabel($.getStorageFloatAsString(mi.getId() as String));
-      gradientMenu.addItem(mi);
+      // mi = new WatchUi.MenuItem(
+      //   "Base distance interval|1.0~10(m)",
+      //   null,
+      //   "grade_distance",
+      //   null
+      // );
+      // mi.setSubLabel($.getStorageFloatAsString(mi.getId() as String));
+      // gradientMenu.addItem(mi);
+
+      // mi = new WatchUi.MenuItem(
+      //   "Rolling window (tap)",
+      //   null,
+      //   "grade_rollingwindow",
+      //   null
+      // );
+      // mi.setSubLabel($.getGradeRollingWindowAsString());
+      // gradientMenu.addItem(mi);
+
+      // mi = new WatchUi.MenuItem(
+      //   "Min distance regression|1.0~10(m)",
+      //   null,
+      //   "grade_minimal_distance",
+      //   null
+      // );
+      // mi.setSubLabel($.getStorageFloatAsString(mi.getId() as String));
+      // gradientMenu.addItem(mi);
 
       var boolean;
 
@@ -342,7 +378,7 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
       powerMenu.addItem(mi);
 
       var boolean;
-      
+
       boolean = Storage.getValue("show_np_as_avg") ? true : false;
       powerMenu.addItem(
         new WatchUi.ToggleMenuItem(
@@ -352,7 +388,7 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
           boolean,
           null
         )
-      );      
+      );
 
       WatchUi.pushView(
         powerMenu,
@@ -677,7 +713,7 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
       );
       mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String) + " deg");
       avMenu.addItem(mi);
-      
+
       WatchUi.pushView(
         avMenu,
         new $.GeneralMenuDelegate(self, avMenu),
@@ -813,6 +849,36 @@ class GeneralMenuDelegate extends WatchUi.Menu2InputDelegate {
       sp.show();
       return;
     }
+
+    if (id instanceof String && id.equals("slope_calculation_mode")) {
+      var sp = new selectionMenuPicker("Grade calculation mode", id as String);
+      for (var i = 0; i < SlopeCalculationModeCount; i++) {
+        sp.add(
+          $.getSlopeCalculationModeAsString(i as SlopeCalculationMode),
+          null,
+          i
+        );
+      }
+
+      sp.setOnSelected(self, :onSelectedSelection, item);
+      sp.show();
+      return;
+    }
+
+    if (id instanceof String && id.equals("grade_sensitivity")) {
+      var sp = new selectionMenuPicker("Grade sensitivity", id as String);
+      for (var i = 0; i < SlopeCalcSensitivityCount; i++) {
+        sp.add(
+          $.getSlopeCalcSensitivityAsString(i as SlopeCalcSensitivity),
+          null,
+          i
+        );
+      }
+
+      sp.setOnSelected(self, :onSelectedSelection, item);
+      sp.show();
+      return;
+    }
     if (id instanceof String && id.equals("hiit_vo2maxbg")) {
       var sp = new selectionMenuPicker("Vo2Max icon", id as String);
       for (var i = 0; i < 4; i++) {
@@ -823,18 +889,18 @@ class GeneralMenuDelegate extends WatchUi.Menu2InputDelegate {
       sp.show();
       return;
     }
-    if (id.equals("target_hrzone")) {
-      var sp = new selectionMenuPicker("Target heartrate zone", id as String);
-      sp.add("Zone 1", null, 1);
-      sp.add("Zone 2", null, 2);
-      sp.add("Zone 3", null, 3);
-      sp.add("Zone 4", null, 4);
-      sp.add("Zone 5", null, 5);
+    // if (id.equals("target_hrzone")) {
+    //   var sp = new selectionMenuPicker("Target heartrate zone", id as String);
+    //   sp.add("Zone 1", null, 1);
+    //   sp.add("Zone 2", null, 2);
+    //   sp.add("Zone 3", null, 3);
+    //   sp.add("Zone 4", null, 4);
+    //   sp.add("Zone 5", null, 5);
 
-      sp.setOnSelected(self, :onSelectedSelection, item);
-      sp.show();
-      return;
-    }
+    //   sp.setOnSelected(self, :onSelectedSelection, item);
+    //   sp.show();
+    //   return;
+    // }
 
     if (id.equals("focus_field")) {
       var sp = new selectionMenuPicker("Field focus", id as String);
@@ -955,11 +1021,11 @@ class GeneralMenuDelegate extends WatchUi.Menu2InputDelegate {
       return;
     }
 
-    if (id instanceof String && id.equals("grade_rollingwindow")) {
-      // Update subLabel
-      item.setSubLabel($.getGradeRollingWindowAsString());
-      return;
-    }
+    // if (id instanceof String && id.equals("grade_rollingwindow")) {
+    //   // Update subLabel
+    //   item.setSubLabel($.getGradeRollingWindowAsString());
+    //   return;
+    // }
 
     // Numeric input
     var prompt = item.getLabel();
@@ -1358,6 +1424,7 @@ function fieldHasFallback(fieldId as Number) as Boolean {
       FTAltitude,
       FTCadence,
       FTGearCombo,
+      FTGearIndex,
       FTPowerPerWeight,
       FTPowerBalance,
       FTHeartRateZone,
