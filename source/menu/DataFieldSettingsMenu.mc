@@ -264,7 +264,7 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
       mi = new WatchUi.MenuItem(
         "Grade sensitivity",
         null,
-        "grade_sensitivity",
+        "slope_calculation_sensitivity",
         null
       );
       value =
@@ -865,7 +865,7 @@ class GeneralMenuDelegate extends WatchUi.Menu2InputDelegate {
       return;
     }
 
-    if (id instanceof String && id.equals("grade_sensitivity")) {
+    if (id instanceof String && id.equals("slope_calculation_sensitivity")) {
       var sp = new selectionMenuPicker("Grade sensitivity", id as String);
       for (var i = 0; i < SlopeCalcSensitivityCount; i++) {
         sp.add(
@@ -1428,7 +1428,6 @@ function fieldHasFallback(fieldId as Number) as Boolean {
       FTPowerPerWeight,
       FTPowerBalance,
       FTHeartRateZone,
-      FTGearIndex,
       FTAverageHeartRate,
       FTAveragePower,
       FTAverageCadence,

@@ -268,9 +268,6 @@ class whatmetricsApp extends Application.AppBase {
     $.gVo2MaxBackGround =
       getStorageValue("hiit_vo2maxbg", Vo2BgHiit) as Vo2MaxBackGround;
 
-    $.gVo2MaxBackGround =
-      getStorageValue("hiit_vo2maxbg", Vo2BgHiit) as Vo2MaxBackGround;
-
     var metrics = $.getWhatMetrics();
     metrics.setPowerPerSec(getStorageValue("metric_ppersec", 0) as Number);
 
@@ -303,7 +300,7 @@ class whatmetricsApp extends Application.AppBase {
       Storage.setValue("target_ftp", $.gTargetFtp);
       Storage.setValue("target_speed", $.gTargetSpeed);
       Storage.setValue("target_cadence", $.gTargetCadence);
-      Storage.setValue("target_cadence", $.gTargetCadenceLow);
+      Storage.setValue("target_cadence_low", $.gTargetCadenceLow);
       Storage.setValue("target_calories", $.gTargetCalories);
       Storage.setValue("target_grade", $.gTargetGrade);
       Storage.setValue("target_altitude", $.gTargetAltitude);
@@ -344,10 +341,6 @@ class whatmetricsApp extends Application.AppBase {
     $.gTargetSunriseSec = targetSunrise * 60;
     var targetSunset = getStorageValue("target_sunset", 60) as Number;
     $.gTargetSunsetSec = targetSunset * 60;
-
-    $.gFocusField = getStorageValue("focus_field", $.gFocusField) as FocusField;
-    $.gFocusPerc = getStorageValue("focus_perc", $.gFocusPerc) as Number;
-    $.gFocusBorder = getStorageValue("focus_border", $.gFocusBorder) as Number;
 
     var targetHrZone = getStorageValue("target_hrzone", 3.0f) as Float;
     $.gHeartRate.initHrZones();
@@ -471,7 +464,8 @@ class whatmetricsApp extends Application.AppBase {
     fallback as FieldType
   ) as Void {
     var idx = field as Number;
-    if (idx > $.FieldTypeCount) {
+    if (idx >= $.FieldTypeCount) {
+    if (idx >= $.FieldTypeCount) {
       return;
     }
     while ($.gFallbackFields.size() < $.FieldTypeCount) {
