@@ -36,6 +36,10 @@ class ClimbTracker {
         }
         var distanceTraveled = currentDistance - lastDistance;
         lastDistance = currentDistance;
+        if (distanceTraveled < 0.0f) {
+            distanceInState = 0.0f;
+            return;
+        }
         if (debugMode) {
             System.println(
                 "Current State: " + currentClimbState +

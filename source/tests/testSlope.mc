@@ -190,3 +190,35 @@ function testSlowMTBClimb_Matrix(logger as Test.Logger) as Boolean {
     var testMethod = new Lang.Method($, :runSlowMTBClimb);
     return runMatrixTest(logger, "SlowMTBClimb", testMethod);
 }
+
+function runSeaLevelClimb(
+    logger as Test.Logger,
+    mode as SlopeCalculationMode,
+    sensitivity as SlopeCalcSensitivity
+) as Boolean {
+    var calc = new SlopeCalc();
+    calc.setCalculationMode(mode);
+    calc.setSensitivityProfile(sensitivity);
+
+    var currentDist = 10.0f;
+    var currentAlt = 0.0f;
+    var speed = 3.33f;
+
+    for (var sec = 1; sec <= 20; sec++) {
+        currentDist += speed;
+        var grade = calc.calculateGrade(currentAlt, currentDist, speed);
+        currentAlt += speed * 0.10f;
+    }
+
+    Test.assertMessage(
+        calc.getGrade() > 5.0f,
+        Lang.format("Sea-level climb failed: got $1$%", [calc.getGrade().format("%.2f")])
+    );
+    return true;
+}
+
+(:test)
+function testSeaLevelClimb_Matrix(logger as Test.Logger) as Boolean {
+    var testMethod = new Lang.Method($, :runSeaLevelClimb);
+    return runMatrixTest(logger, "SeaLevelClimb", testMethod);
+}

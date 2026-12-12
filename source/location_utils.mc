@@ -3,6 +3,7 @@
 // 2025-11-11 do not cache sunrise/set
 // 2026-06-01 added debug mode to slope calc and location
 // 2026-06-02 callback weak reference fix
+// 2026-12-12 fixes onLocationChanged
 import Toybox.Activity;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -41,7 +42,7 @@ class CurrentLocation {
     if (lat == null || lon == null) {
       return;
     }
-    if (lat != 0 && lon != 0 && mLat != lat && mLon != lon) {
+    if (lat != 0 && lon != 0 && (mLat != lat || mLon != lon)) {
       Storage.setValue(mStorageLatestLocation, degrees); // [lat,lng]
       if (debugMode) {
         System.println("Update cached location lat/lon: " + degrees);
@@ -177,7 +178,6 @@ class CurrentLocation {
                 mAccuracy
             );
           }
-          onLocationChanged();
           changed = true;
         }
       }
@@ -198,15 +198,17 @@ class CurrentLocation {
                   mAccuracy
               );
             }
-            onLocationChanged();
             changed = true;
           }
         }
       }
       if (location != null && validLocation(location)) {
         setLocation(location);
-        if (changed && sunSetAndRiseChanged(location)) {
-          onSunEventChanged();
+        if (changed) {
+          onLocationChanged();
+          if (sunSetAndRiseChanged(location)) {
+            onSunEventChanged();
+          }
         }
       } else if (mLocation != null) {
         mAccuracy = Position.QUALITY_LAST_KNOWN;

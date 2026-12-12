@@ -276,6 +276,13 @@ class whatmetricsApp extends Application.AppBase {
       getStorageValue("slope_calculation_mode", MODE_REGRESSION) as
         SlopeCalculationMode
     );
+    var legacySens = Storage.getValue("grade_sensitivity");
+    if (legacySens != null) {
+      if (Storage.getValue("slope_calculation_sensitivity") == null) {
+        Storage.setValue("slope_calculation_sensitivity", legacySens);
+      }
+      Storage.deleteValue("grade_sensitivity");
+    }
     slopeCalc.setSensitivityProfile(
       getStorageValue("slope_calculation_sensitivity", SENSITIVITY_BALANCED) as
         SlopeCalcSensitivity
@@ -464,7 +471,6 @@ class whatmetricsApp extends Application.AppBase {
     fallback as FieldType
   ) as Void {
     var idx = field as Number;
-    if (idx >= $.FieldTypeCount) {
     if (idx >= $.FieldTypeCount) {
       return;
     }

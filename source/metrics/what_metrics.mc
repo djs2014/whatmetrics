@@ -383,5 +383,10 @@ class WhatMetrics {
 
   hidden function resetAverageNP() as Void {
     mCurrentNP = 0;
+    mSumPowerToFourth = 0.0d;
+    mTotalNPSamples = 0l;
+    if (mPowerDataPer30Sec.size() > 0) {
+      mPowerDataPer30Sec = [] as Array<Number>;
+    }
   }
 }

@@ -321,7 +321,7 @@ const PERC_COLORS_GREEN_RED =
     [20, 46, 204, 113],
     [40, 241, 196, 15],
     [60, 243, 156, 18],
-    [80, 230, 116, 341],
+    [80, 230, 116, 34],
     [90, 211, 84, 0],
     [100, 255, 0, 0],
     [999, 0, 0, 0],
@@ -392,6 +392,9 @@ function percentageToColor(
   colorScheme as Array<Array<Number> >,
   shadePercentage as Number
 ) as ColorType {
+  if (!$.gCreateColors) {
+    return Graphics.COLOR_WHITE;
+  }
   var pcolor = 0;
   var pColors = colorScheme;
   if (percentage == null) {

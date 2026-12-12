@@ -130,8 +130,7 @@ class SlopeCalc {
         // Validate inputs
         if (
             rawAltitude == null ||
-            currentDistance == null ||
-            rawAltitude == 0.0f ||
+            currentDistance == null ||            
             currentDistance == 0.0f
         ) {
             return currentDisplayedGrade;

@@ -37,7 +37,7 @@ class WeatherTrend {
             }
         }
 
-        if (pressureHistory[0] != 0.0f) {
+        if (pressureHistory[HISTORICAL_POINTS - 1] != 0.0f) {
             var newestPressure = pressureHistory[HISTORICAL_POINTS - 1];
             var oldestPressure = pressureHistory[0];
             var elapsedPoints = 0;

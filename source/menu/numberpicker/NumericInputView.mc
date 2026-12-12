@@ -4,6 +4,7 @@
 // v2025-11-19 option to use menu buttons
 // v2025-11-23 fix [Lang.Number, Lang.Number] + remove debug (breaking change NumericInputDelegate initialize)
 // 2026-06-02 callback weak reference
+// 2026-12-12 fix selectedIndex edge case
 
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -409,6 +410,9 @@ class NumericInputView extends WatchUi.View {
 
   function onKeyPressed(coord as [Lang.Number, Lang.Number]) as Boolean {
     var keyValue = getKeyPressed(coord);
+    if (keyValue.length() == 0) {
+      return false;
+    }
     onKey(keyValue);
     return true;
   }
@@ -460,7 +464,7 @@ class NumericInputView extends WatchUi.View {
     //   _controls.size(),
     // ]);
     if (_options.selectedIndex < 0) {
-      _options.selectedIndex = max;
+      _options.selectedIndex = max - 1;
     }
     refreshUi();
   }
@@ -483,6 +487,9 @@ class NumericInputView extends WatchUi.View {
   }
 
   hidden function onKey(key as String) as Void {
+    if (key.length() == 0) {
+      return;
+    }
     var keyPressed = key;
 
     // Controls
@@ -647,13 +654,14 @@ class NumericInputView extends WatchUi.View {
       }
       // QND
       dc.setColor(_textColor, Graphics.COLOR_TRANSPARENT);
-      dc.drawRectangle(x, y, width, width);
+      
       if (keys[idxKey].equals("-")) {
         if (_negative) {
           dc.fillRectangle(x, y, width, width);
           dc.setColor(_backColor, Graphics.COLOR_TRANSPARENT);
         }
       }
+      
       if (keys[idxKey].equals(selected)) {
         dc.setPenWidth(3);
         dc.drawRectangle(x - 1, y - 1, width + 2, width + 2);

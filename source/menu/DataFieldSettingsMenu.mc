@@ -711,7 +711,7 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
         "sunevent_degrees_difference",
         null
       );
-      mi.setSubLabel($.getStorageNumberAsString(mi.getId() as String) + " deg");
+      mi.setSubLabel($.getStorageFloatAsString(mi.getId() as String) + " deg");
       avMenu.addItem(mi);
 
       WatchUi.pushView(
@@ -1406,11 +1406,11 @@ function getFocusFieldAsString(ff as FocusField) as String {
 }
 
 function getStorageNumberAsString(key as String) as String {
-  return (getStorageValue(key, 0) as Number).format("%0d");
+  return (getStorageValue(key, 0) as Numeric).toNumber().format("%0d");
 }
 
 function getStorageFloatAsString(key as String) as String {
-  return (getStorageValue(key, 0) as Float).format("%.1f");
+  return (getStorageValue(key, 0.0f) as Numeric).toFloat().format("%.1f");
 }
 
 function fieldHasFallback(fieldId as Number) as Boolean {

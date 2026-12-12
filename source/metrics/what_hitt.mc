@@ -264,7 +264,7 @@ class WhatHiitt {
           hiitStatus = InActive;
           hiitCounter = 0;
         } else {
-          if (hiitCounter == 0) {
+          if (hiitCounter <= 0) {
             // End of warming up, start Hiit
             resetAveragePower();
             hiitStatus = Active;
@@ -286,7 +286,7 @@ class WhatHiitt {
           hiitStatus = Active;
           hiitCounter = 0;
         } else {
-          if (hiitCounter == 0) {
+          if (hiitCounter <= 0) {
             hiitStatus = InActive;
 
             // currentDuration = actual hiit seconds just before cooling down
@@ -581,15 +581,13 @@ class WhatHiitt {
       } else {
         chart = getVo2MaxChart1();
       }
-      var i = chart.size() - 1;
-      while (i >= 0) {
+      for (var i = 0; i < chart.size(); i++) {
         vo2MaxChart = chart[i] as Array<Number>;
         // System.println(["search", i, vo2MaxChart]);
-        if (userAge > vo2MaxChart[0]) {
+        if (userAge <= vo2MaxChart[0]) {
           // Found age row
           break;
         }
-        i--;
       }
 
       vo2MaxChartKey = userVo2MaxChartKey;

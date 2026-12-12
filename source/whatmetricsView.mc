@@ -531,6 +531,7 @@ class whatmetricsView extends WatchUi.DataField {
         var focusPerc = 0;
         var hasUpper = false;
         var hasLower = false;
+        var drawFocus = false;
         if (
           $.gFocusField != FocusOff &&
           fi.rawValue > 0 &&
@@ -564,6 +565,7 @@ class whatmetricsView extends WatchUi.DataField {
           // ]);
 
           if (hasUpper && focusPerc > $.gFocusPerc) {
+            drawFocus = true;
             dc.setPenWidth($.gFocusBorder);
             if ($.gFocusField == FocusColor) {
               // System.println([
@@ -577,6 +579,7 @@ class whatmetricsView extends WatchUi.DataField {
               colorPerc = getIconColorGreenToRed2(focusPerc, true);
             }
           } else if (hasLower && focusPerc < 100 - $.gFocusPerc) {
+            drawFocus = true;
             dc.setPenWidth($.gFocusBorder);
             if ($.gFocusField == FocusColor) {
               // System.println([
@@ -591,7 +594,7 @@ class whatmetricsView extends WatchUi.DataField {
             }
           }
         }
-        if (gShowGrid || (focusPerc > 0 && focusPerc > $.gFocusPerc)) {
+        if (gShowGrid || drawFocus) {
           dc.setColor(colorPerc, Graphics.COLOR_TRANSPARENT);
           dc.drawRectangle(x, y, cell[0], cell[1]);
           dc.setPenWidth(1);
@@ -620,7 +623,7 @@ class whatmetricsView extends WatchUi.DataField {
       var divider = 0;
       for (var e = 0; e < $.gGraphic_fields.size(); e++) {
         var eft = $.gGraphic_fields[e] as FieldType;
-        if (eft != FTUnknown) {
+        if (eft != FTUnknown && targetDataAvailable(eft)) {
           if (divider > 1) {
             // Add divider
             ey = ey + 1;
@@ -677,23 +680,23 @@ class whatmetricsView extends WatchUi.DataField {
               eColor
             );
           }
+          ey = ey + mGraphicLineHeight;
         }
-        ey = ey + mGraphicLineHeight;
       }
       if ($.gGraphic_fields_zones > 0) {
         var zoneWidth = dc.getWidth() / $.gGraphic_fields_zones;
-        var zoneY = dc.getHeight();
+        var zoneY = mBarPosition == BPTop ? mGraphicFieldHeight : dc.getHeight();
+        dc.setColor(mBackgroundColor, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(3);
         for (var z = 1; z < $.gGraphic_fields_zones; z++) {
-          dc.setColor(mBackgroundColor, Graphics.COLOR_TRANSPARENT);
-          dc.setPenWidth(3);
           dc.drawLine(
             z * zoneWidth,
             zoneY,
             z * zoneWidth,
             zoneY - mGraphicFieldHeight
           );
-          dc.setPenWidth(1);
         }
+        dc.setPenWidth(1);
       }
     }
 
@@ -1530,12 +1533,14 @@ class whatmetricsView extends WatchUi.DataField {
         // ]);
 
         // Always show data, if no fallback field then still data to show
-        if (t2next < 60) {
-          fi.text = t2next.format("%02d");
-        } else {
-          fi.text = $.secondsToHourMinutes(t2next);
-          var secondsLeftNext = t2next.toNumber() % 60;
-          fi.decimals = secondsLeftNext.format("%02d");
+        if (t2next > 0) {
+          if (t2next < 60) {
+            fi.text = t2next.format("%02d");
+          } else {
+            fi.text = $.secondsToHourMinutes(t2next);
+            var secondsLeftNext = t2next.toNumber() % 60;
+            fi.decimals = secondsLeftNext.format("%02d");
+          }
         }
         if (useColor) {
           if ($.gCreateColors) {
@@ -1551,7 +1556,7 @@ class whatmetricsView extends WatchUi.DataField {
         return fi;
       case FTPerc2SunUpDown:
       case FTPerc2SunUpDownLoop:
-        if (mSunrise == null || mSunset == null) {
+        if (mSunrise == null || mSunset == null || mSunriseTomorrow == null) {
           fi.text = "--";
           fi.available = false;
           return fi;
@@ -1561,7 +1566,7 @@ class whatmetricsView extends WatchUi.DataField {
         var ss_sec = mSunset.value();
         var srt_sec = mSunriseTomorrow.value();
 
-        var targetSunEventSec = 0;
+        var targetSunPercSec = 0;
         var t2nextEvent = 0;
         var percOfTime = 0;
         if (now_sec < sr_sec) {
@@ -1569,7 +1574,7 @@ class whatmetricsView extends WatchUi.DataField {
           fi.title = "%->Sunrise";
           fi.tag = "night";
           fi.iconParam = -1;
-          targetSunEventSec = $.gTargetSunriseSec;
+          targetSunPercSec = $.gTargetSunriseSec;
           // approx hack
           var ssy_sec = ss_sec - 86400; // yesterday sunset ~ sunset min 1 day in seconds.
           // percent of nighttime
@@ -1581,7 +1586,7 @@ class whatmetricsView extends WatchUi.DataField {
           fi.title = "%->Sunset";
           fi.tag = "day";
           fi.iconParam = 1;
-          targetSunEventSec = $.gTargetSunsetSec;
+          targetSunPercSec = $.gTargetSunsetSec;
           // percent of day time
           percOfTime = 100 - $.percentageOf(now_sec, sr_sec, ss_sec);
           t2nextEvent = $.getSecondsToNext(Time.now(), mSunset);
@@ -1592,10 +1597,14 @@ class whatmetricsView extends WatchUi.DataField {
           fi.tag = "night";
           fi.iconParam = -1;
           // percent of nighttime
-          targetSunEventSec = $.gTargetSunriseSec;
+          targetSunPercSec = $.gTargetSunriseSec;
           percOfTime = 100 - $.percentageOf(now_sec, ss_sec, srt_sec);
           t2nextEvent = $.getSecondsToNext(Time.now(), mSunriseTomorrow);
           fi.available = true;
+        } else {
+          fi.text = "--";
+          fi.available = false;
+          return fi;
         }
 
         // TODO test getSunColor colors
@@ -1614,7 +1623,7 @@ class whatmetricsView extends WatchUi.DataField {
         // When paused, show time to next event, or when within target range.
         if (
           !mZenHideDetails ||
-          (t2nextEvent < targetSunEventSec && targetSunEventSec > 0)
+          (t2nextEvent < targetSunPercSec && targetSunPercSec > 0)
         ) {
           if (t2nextEvent < 60) {
             fi.text = t2nextEvent.format("%02d");
@@ -1654,7 +1663,6 @@ class whatmetricsView extends WatchUi.DataField {
     var greenTo;
     var blueTo;
     var factor = percent / 100.0;
-    mIsAtDayLiteTime = false;
     if (mIsAtDayLiteTime) {
       // Yellow rgb(255, 255, 55) = rgb(186, 102, 6)
       redFrom = 255;
@@ -1903,7 +1911,7 @@ class whatmetricsView extends WatchUi.DataField {
       switch (mFieldLayout) {
         case FL8Fields:
           if (
-            fieldInfo.index == 1 ||
+            fieldInfo.index == 3 ||
             fieldInfo.index == 5 ||
             fieldInfo.index == 8
           ) {
@@ -2145,7 +2153,7 @@ class whatmetricsView extends WatchUi.DataField {
           dc.setColor(mUnitsColor, Graphics.COLOR_TRANSPARENT);
         }
         var xUnits = xSplit + dims_decimals[0] + 1;
-        if (xUnits + dims_units[0] > fieldWidth) {
+        if (xUnits + dims_units[0] > x + fieldWidth) {
           // Units on center bottom when small field (@@ +1 fix for edge 1040
           // display not same as on simulator)
           xUnits = x + fieldWidth / 2 - dims_units[0] / 2;
